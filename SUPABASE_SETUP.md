@@ -125,6 +125,70 @@ into the app, or use the site in Safari.
    (The Google client secret goes only into the Supabase dashboard, never into the repo.)
 4. In `supabase-config.js` change `google: false` to `google: true` and commit. The **Continue with Google** button appears in Settings → Account.
 
+## 8. Make your account the owner (access to every account)
+
+Do this **after you have signed in to the QBank once** (so your account exists).
+SQL Editor → **New query** → paste all of this, change `YOUR_EMAIL@example.com` to the email you sign in with, → **Run**:
+
+```sql
+-- Owners: listed here, added only from this SQL editor (the app cannot add anyone).
+create table if not exists public.qbank_owners (
+  user_id uuid primary key references auth.users (id) on delete cascade
+);
+alter table public.qbank_owners enable row level security;
+revoke all on public.qbank_owners from anon, authenticated;
+
+create or replace function public.qbank_is_owner()
+returns boolean language sql stable security definer set search_path = ''
+as $$ select exists (select 1 from public.qbank_owners o where o.user_id = (select auth.uid())) $$;
+revoke all on function public.qbank_is_owner() from public, anon;
+grant execute on function public.qbank_is_owner() to authenticated;
+
+-- Owners can read, change and delete every user's progress row.
+grant delete on public.qbank_progress to authenticated;
+drop policy if exists "Owner reads all progress" on public.qbank_progress;
+drop policy if exists "Owner updates all progress" on public.qbank_progress;
+drop policy if exists "Owner deletes progress" on public.qbank_progress;
+create policy "Owner reads all progress" on public.qbank_progress
+  for select to authenticated using ((select public.qbank_is_owner()));
+create policy "Owner updates all progress" on public.qbank_progress
+  for update to authenticated using ((select public.qbank_is_owner())) with check ((select public.qbank_is_owner()));
+create policy "Owner deletes progress" on public.qbank_progress
+  for delete to authenticated using ((select public.qbank_is_owner()));
+
+-- Summary of every account for the Owner panel (returns nothing for non-owners).
+create or replace function public.qbank_owner_overview()
+returns table (user_id uuid, email text, updated_at timestamptz, answered bigint, attempts bigint, correct bigint, blocks integer, bytes integer)
+language sql stable security definer set search_path = ''
+as $$
+  select p.user_id, u.email::text, p.updated_at,
+    (select count(*) from jsonb_each(case when jsonb_typeof(p.data->'q') = 'object' then p.data->'q' else '{}'::jsonb end) e where (e.value->>0)::int > 0),
+    (select coalesce(sum((e.value->>0)::bigint), 0) from jsonb_each(case when jsonb_typeof(p.data->'q') = 'object' then p.data->'q' else '{}'::jsonb end) e),
+    (select coalesce(sum((e.value->>1)::bigint), 0) from jsonb_each(case when jsonb_typeof(p.data->'q') = 'object' then p.data->'q' else '{}'::jsonb end) e),
+    case when jsonb_typeof(p.data->'blocks') = 'array' then jsonb_array_length(p.data->'blocks') else 0 end,
+    octet_length(p.data::text)
+  from public.qbank_progress p
+  left join auth.users u on u.id = p.user_id
+  where public.qbank_is_owner()
+  order by p.updated_at desc
+$$;
+revoke all on function public.qbank_owner_overview() from public, anon;
+grant execute on function public.qbank_owner_overview() to authenticated;
+
+-- Make YOUR account the owner:
+insert into public.qbank_owners (user_id)
+select id from auth.users where email = 'YOUR_EMAIL@example.com'
+on conflict do nothing;
+
+select * from public.qbank_owners;  -- should show 1 row
+```
+
+The last line should show one row. If it shows none, the email doesn't match: check **Authentication → Users** for the exact address you signed in with.
+Then reload the QBank → **Settings → Account**: you'll see an **Owner** badge and an **Owner: all accounts** panel
+(every user, questions used, % correct, blocks, last sync) and **Download all cloud data**.
+Other users stay limited to their own row. To add another owner later, run only the `insert …` lines with their email.
+To remove one: `delete from public.qbank_owners where user_id = (select id from auth.users where email = '...');`
+
 ---
 
 ## How the sync behaves

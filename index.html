@@ -1137,6 +1137,8 @@ textarea.mono { font: 0.78em/1.3 ui-monospace, monospace; background: var(--surf
       case 'acgoogle': acMsg('Opening Google…'); SY.sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: redirectUrl() } }).then(function (r) { if (r.error) acMsg('Google sign-in is not available: ' + r.error.message, 'bad'); }); return;
       case 'acsync': if (SM.uid) SM.dirty = true; cloudSync('manual'); return;
       case 'acout': signOut(); return;
+      case 'ownload': ownLoad(); return;
+      case 'owndl': ownDownload(); return;
       case 'acretry': sbLoad(); render(); return;
       default: return;
     }
@@ -1352,7 +1354,7 @@ textarea.mono { font: 0.78em/1.3 ui-monospace, monospace; background: var(--surf
     if (u && (!prev || prev.id !== u.id)) {
       if (SM.uid !== u.id) { SM = { uid: u.id, rev: null, dirty: true }; saveSM(); }
       SY.sent = ''; SY.msg = ''; if (location.hash && /access_token|error/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
-      acRender(); cloudSync('signin');
+      acRender(); cloudSync('signin'); checkOwner();
     } else if (!u) { setSt('off'); if (prev) acRender(); else acRender(); }
   }
   function cloudDirty() {
@@ -1452,7 +1454,7 @@ textarea.mono { font: 0.78em/1.3 ui-monospace, monospace; background: var(--surf
     acMsg('Signing out…');
     var pre = SM.dirty ? cloudSync('signout').catch(function () { }) : Promise.resolve();
     pre.then(function () { return SY.sb.auth.signOut({ scope: 'local' }); }).then(function () {
-      SY.user = null; SM = {}; saveSM(); SY.msg = 'Signed out. Your progress is still on this device.'; SY.mcls = 'good'; setSt('off'); acRender();
+      SY.user = null; SY.owner = false; SY.ownRows = null; SM = {}; saveSM(); SY.msg = 'Signed out. Your progress is still on this device.'; SY.mcls = 'good'; setSt('off'); acRender();
     });
   }
   function renderAccount() {
@@ -1461,11 +1463,42 @@ textarea.mono { font: 0.78em/1.3 ui-monospace, monospace; background: var(--surf
     if (!SY.sb) return head + '<p class="sub">' + (SY.loading ? 'Connecting…' : 'Cannot reach the sign-in service right now. Your progress is saved on this device.') + '</p>' + (SY.loading ? '' : '<div class="row" style="margin-top:8px"><button class="btn" data-act="acretry">Try again</button></div>') + msg + '</section>';
     if (SY.user) return head + '<p>Signed in as <b>' + h(SY.user.email) + '</b></p><p class="sub ' + (SY.st === 'error' ? 'bad' : '') + '" id="acst">' + h(stText()) + '</p>' +
       '<div class="row" style="margin-top:10px"><button class="btn" data-act="acsync">Sync now</button><button class="btn ghost" data-act="acout">Sign out</button></div>' + msg +
-      '<p class="hint">Your progress saves to your account a few seconds after each change, when a block ends and when you leave the page. Every device you sign in on is merged: for each question, flag, note, review card and block, the newest change wins. Signing out keeps your progress on this device.</p></section>';
+      (SY.owner ? '<p style="margin-top:8px"><span class="chip g">Owner</span> <span class="sub">You can see every account below.</span></p>' : '') +
+      '<p class="hint">Your progress saves to your account a few seconds after each change, when a block ends and when you leave the page. Every device you sign in on is merged: for each question, flag, note, review card and block, the newest change wins. Signing out keeps your progress on this device.</p></section>' + renderOwner();
     return head + '<p class="sub">Optional. Sign in to back up your progress and use it on your phone and computer. Without an account everything still works on this device.</p>' +
       '<label class="lbl" for="acemail" style="display:block;margin-top:12px">Email</label><div class="row" style="margin-top:4px"><input type="email" id="acemail" autocomplete="email" inputmode="email" placeholder="you@example.com" value="' + h(SY.email) + '" style="flex:1;min-width:200px"><button class="btn pri" data-act="aclink">Email me a sign-in link</button></div>' +
       (SY.sent ? '<div class="acsent"><p class="good">Link sent to <b>' + h(SY.sent) + '</b>. Open it on this device. If the email has a code, you can type it here instead:</p><div class="row" style="margin-top:6px"><input type="text" id="accode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Code" style="width:140px"><button class="btn" data-act="accode">Sign in with code</button></div></div>' : '') +
       (CONF.google ? '<div class="acor"><span>or</span></div><button class="btn gbtn" data-act="acgoogle">Continue with Google</button>' : '') + msg + '</section>';
+  }
+
+  /* ---------- owner panel: only for accounts listed in the qbank_owners table (added in the Supabase SQL editor) ---------- */
+  function checkOwner() {
+    if (!SY.sb || !SY.user) return;
+    SY.sb.rpc('qbank_is_owner').then(function (r) { var o = !r.error && r.data === true; if (o !== !!SY.owner) { SY.owner = o; acRender(); } }, function () { });
+  }
+  function renderOwner() {
+    if (!SY.owner) return '';
+    var rows = SY.ownRows, body;
+    if (!rows) body = '<p class="sub">See every signed-in user’s progress, and download all cloud data as a backup.</p>';
+    else if (!rows.length) body = '<p class="sub">No accounts have synced yet.</p>';
+    else body = '<div class="scroll"><table class="tbl"><thead><tr><th>Account</th><th>Used</th><th>Correct</th><th>Blocks</th><th>Last sync</th></tr></thead><tbody>' + rows.map(function (r) {
+      return '<tr><td>' + h(r.email || r.user_id) + (SY.user && r.user_id === SY.user.id ? ' <span class="chip">You</span>' : '') + '</td><td class="num">' + num(r.answered) + '</td><td class="num">' + (num(r.attempts) ? pc(num(r.correct), num(r.attempts)) + '%' : '-') + '</td><td class="num">' + num(r.blocks) + '</td><td class="sub">' + h(fdate(r.updated_at)) + '</td></tr>';
+    }).join('') + '</tbody></table></div><p class="hint">' + rows.length + ' account' + (rows.length === 1 ? '' : 's') + '. Used = questions answered at least once.</p>';
+    return '<section class="card" id="owner"><h2>Owner: all accounts</h2>' + body + '<div class="row" style="margin-top:10px"><button class="btn" data-act="ownload">' + (rows ? 'Refresh' : 'Show all accounts') + '</button><button class="btn" data-act="owndl">Download all cloud data</button></div><p class="msg" id="ownmsg"></p></section>';
+  }
+  function ownMsg(t, cls) { var m = $('ownmsg'); if (m) { m.textContent = t; m.className = 'msg ' + (cls || ''); } }
+  function ownLoad() {
+    ownMsg('Loading…');
+    SY.sb.rpc('qbank_owner_overview').then(function (r) { if (r.error) { ownMsg('Could not load: ' + errText(r.error), 'bad'); return; } SY.ownRows = r.data || []; acRender(); }, function () { ownMsg('Could not reach the server.', 'bad'); });
+  }
+  function ownDownload() {
+    ownMsg('Downloading…');
+    SY.sb.from(TABLE).select('user_id,updated_at,rev,data').then(function (r) {
+      if (r.error) { ownMsg('Could not download: ' + errText(r.error), 'bad'); return; }
+      var blob = new Blob([JSON.stringify(r.data)], { type: 'application/json' }), a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'qbank-all-accounts-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); a.remove();
+      ownMsg('Saved ' + r.data.length + ' account' + (r.data.length === 1 ? '' : 's') + ' to your downloads.', 'good');
+    }, function () { ownMsg('Could not reach the server.', 'bad'); });
   }
   window.addEventListener('online', function () { if (!SY.conf) return; if (!SY.sb) sbLoad(); else cloudSync('online'); });
   window.addEventListener('offline', function () { if (SY.user) setSt('offline'); });

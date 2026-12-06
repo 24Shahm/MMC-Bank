@@ -4,7 +4,7 @@
 // NEVER put the service_role key or a secret key (sb_secret_...) here.
 // See SUPABASE_SETUP.md for where to find these.
 window.QBANK_SUPABASE = {
-  url: '',      // e.g. 'https://abcdefghijklmnop.supabase.co'
-  anonKey: '',  // the "anon public" key (eyJ...) or the publishable key (sb_publishable_...)
+  url: 'https://dskniuzrfhgpngkaljio.supabase.co',
+  anonKey: 'sb_publishable_gyGg19WwwAjclZGlJB-L7A_0PKFwJT2', // publishable key (safe to be public)
   google: false // set to true after you enable Google sign-in in Supabase (optional)
 };
