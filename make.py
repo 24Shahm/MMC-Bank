@@ -16,7 +16,8 @@ def build(offline):
     else:
         head = HEAD.format(attr=' data-site', extra=FONTS + '<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg">')
         data_tag = ''
-    body = '<style>\n' + css + '</style>\n<div class="wrap" id="app"></div>\n<div class="sr" id="live" aria-live="polite"></div>\n' + data_tag + '<script>\n' + js + '\n</script>\n'
+    conf_tag = '' if offline else '<script src="supabase-config.js"></script>\n'  # optional cloud sync settings
+    body = '<style>\n' + css + '</style>\n<div class="wrap" id="app"></div>\n<div class="sr" id="live" aria-live="polite"></div>\n' + data_tag + conf_tag + '<script>\n' + js + '\n</script>\n'
     if not offline:
         body += "<script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0)navigator.serviceWorker.register('sw.js').catch(function(){});</script>\n"
     return head + body + '</body></html>\n'

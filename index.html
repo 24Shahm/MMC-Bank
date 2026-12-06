@@ -69,7 +69,10 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .link { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; font: inherit; cursor: pointer; }
 
 /* header and tabs */
-.brand { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-block: 4px 8px; }
+.brand { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; padding-block: 4px 8px; }
+.brand .bmeta { flex: 1; }
+#brandr:empty { display: none; }
+@media (max-width: 560px) { .brand #brandr { margin-left: auto; } .brand .bmeta { order: 3; flex-basis: 100%; } }
 .brand b { font-family: var(--font-head); font-size: 1.35em; letter-spacing: -0.02em; }
 .brand span { color: var(--muted); font-size: 0.85em; }
 .tabs { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--bg); margin-inline: calc(-1 * max(16px, env(safe-area-inset-left, 0px))); padding-inline: max(16px, env(safe-area-inset-left, 0px)); border-bottom: 1px solid var(--line); display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
@@ -133,7 +136,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .tree .gh { margin: 8px 0 2px; }
 .startbar { position: sticky; bottom: 0; z-index: 15; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-bottom: env(safe-area-inset-bottom, 0px); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.08); }
 .startbar .sp { flex: 1; }
-input[type="number"], input[type="date"], input[type="text"], input[type="search"], select, textarea { font: inherit; color: var(--ink); background: var(--surface); border: 1.5px solid var(--line); border-radius: 10px; min-height: 44px; padding: 6px 10px; max-width: 100%; }
+input[type="number"], input[type="date"], input[type="text"], input[type="search"], input[type="email"], select, textarea { font: inherit; color: var(--ink); background: var(--surface); border: 1.5px solid var(--line); border-radius: 10px; min-height: 44px; padding: 6px 10px; max-width: 100%; }
 input[type="number"] { width: 90px; }
 textarea { width: 100%; min-height: 80px; resize: vertical; }
 textarea.mono { font: 0.78em/1.3 ui-monospace, monospace; background: var(--surface2); }
@@ -275,9 +278,26 @@ textarea.mono { font: 0.78em/1.3 ui-monospace, monospace; background: var(--surf
 .tbody.solo { grid-template-columns: minmax(0, 1fr) !important; }
 @media (max-width: 899px) { .qnav.open { display: block; } }
 @media (max-width: 440px) { .tbar .btn.sm { padding: 4px 9px; } .tbar .r2 { gap: 5px; } }
+
+/* account and sync status */
+.sync { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 10px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font: inherit; font-size: 0.8em; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.sync i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.sync.s-synced { color: var(--good); } .sync.s-synced i { background: var(--good); }
+.sync.s-syncing i, .sync.s-pending i, .sync.s-connecting i { background: var(--accent); animation: syncp 1s ease-in-out infinite alternate; }
+.sync.s-error { color: var(--bad); border-color: var(--bad); } .sync.s-error i { background: var(--bad); }
+@keyframes syncp { from { opacity: 0.25; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sync i { animation: none !important; } }
+#acct code { font-size: 0.92em; background: var(--surface2); padding: 1px 5px; border-radius: 5px; }
+#acct .sub.bad, .acsent .bad { color: var(--bad); }
+.acsent { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--good-soft); }
+.acsent .good { color: var(--ink); margin: 0; }
+.acor { display: flex; align-items: center; gap: 10px; margin: 14px 0 10px; color: var(--muted); font-size: 0.85em; }
+.acor::before, .acor::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.gbtn { width: 100%; justify-content: center; }
 </style>
 <div class="wrap" id="app"></div>
 <div class="sr" id="live" aria-live="polite"></div>
+<script src="supabase-config.js"></script>
 <script>
 (function () {
   'use strict';
@@ -311,8 +331,8 @@ textarea.mono { font: 0.78em/1.3 ui-monospace, monospace; background: var(--surf
   /* ---------- progress ---------- */
   var CFGDEF = { mode: 'tutor', order: 'random', st: { unused: 1, incorrect: 1, omitted: 1, correct: 0, flagged: 0 }, yld: 'all', spot: 'all', stud: false, n: 40, off: {} };
   function newSrs() { return { cards: {}, day: 0, newDone: 0, revDone: 0, extra: 0, log: {}, o: { nw: 20, mx: 200, ny: 'hyfirst', exam: '' } }; }
-  function defP() { return { v: 1, q: {}, fl: {}, nt: {}, rp: {}, blocks: [], bn: 0, act: null, stu: {}, srs: newSrs(), days: {}, cnt: { cc: 0, ci: 0, ic: 0, ii: 0 }, set: { theme: 'auto', fs: 1, secs: 60, autoSrs: true }, cfg: {} }; }
-  var P = defP(), canSave = true, saveT = null;
+  function defP() { return { v: 1, q: {}, fl: {}, nt: {}, rp: {}, blocks: [], bn: 0, act: null, stu: {}, srs: newSrs(), days: {}, cnt: { cc: 0, ci: 0, ic: 0, ii: 0 }, set: { theme: 'auto', fs: 1, secs: 60, autoSrs: true }, cfg: {}, mt: {}, rs: 0 }; }
+  var P = defP(), canSave = true, saveT = null, lastJson = null, GEN = 0;
   function loadP() {
     var p = defP(), raw = null;
     try { raw = JSON.parse(localStorage.getItem(KEY)); } catch (e) { raw = null; }
@@ -326,6 +346,8 @@ textarea.mono { font: 0.78em/1.3 ui-monospace, monospace; background: var(--surf
     p.act = raw.act || null;
     if (raw.srs && raw.srs.cards && typeof raw.srs.cards === 'object') p.srs = raw.srs;
     if (raw.set && typeof raw.set === 'object') p.set = Object.assign(p.set, raw.set);
+    if (raw.mt && typeof raw.mt === 'object') p.mt = raw.mt;
+    p.rs = +raw.rs || 0;
     p.cnt = Object.assign({ cc: 0, ci: 0, ic: 0, ii: 0 }, p.cnt);
     fixSrs(p);
   }
@@ -333,7 +355,10 @@ textarea.mono { font: 0.78em/1.3 ui-monospace, monospace; background: var(--surf
   function persist(now) { if (now) { clearTimeout(saveT); doSave(); } else if (!saveT) saveT = setTimeout(doSave, 300); }
   function doSave() {
     saveT = null;
-    try { localStorage.setItem(KEY, JSON.stringify(P)); canSave = true; } catch (e) { canSave = false; }
+    stamp();
+    var s = JSON.stringify(P);
+    try { localStorage.setItem(KEY, s); canSave = true; } catch (e) { canSave = false; }
+    if (s !== lastJson) { lastJson = s; GEN++; if (!SY.quiet) cloudDirty(); }
   }
   function trimBlocks() {
     var done = P.blocks.filter(function (b) { return b.status === 'done'; });
@@ -357,14 +382,19 @@ textarea.mono { font: 0.78em/1.3 ui-monospace, monospace; background: var(--surf
         LECKEYS.push(k);
       });
     });
+    cleanP();
+    // a block left open when the page closed becomes a suspended block
+    P.blocks.forEach(function (b) { if (b.status === 'active') b.status = 'susp'; });
+    P.act = null;
+    SH = snap(P); lastJson = JSON.stringify(P);
+  }
+  // drop ids that are not in the bank and fill in default settings
+  function cleanP() {
     ['q', 'fl', 'nt', 'rp'].forEach(function (m) { Object.keys(P[m]).forEach(function (id) { if (!BYID[id]) delete P[m][id]; }); });
     Object.keys(SRS.cards).forEach(function (id) { if (!BYID[id]) delete SRS.cards[id]; });
     Object.keys(P.stu).forEach(function (k) { if (!LEC[k]) delete P.stu[k]; });
     P.cfg = Object.assign({}, CFGDEF, P.cfg); P.cfg.st = Object.assign({}, CFGDEF.st, P.cfg.st || {}); P.cfg.off = P.cfg.off || {};
     CFG = P.cfg;
-    // a block left open when the page closed becomes a suspended block
-    P.blocks.forEach(function (b) { if (b.status === 'active') b.status = 'susp'; });
-    P.act = null;
   }
   var CFG = P.cfg;
 
@@ -498,10 +528,10 @@ textarea.mono { font: 0.78em/1.3 ui-monospace, monospace; background: var(--surf
     var s = { n: T.ids.length, c: 0, w: 0, o: 0 };
     T.ids.forEach(function (id) { var a = T.ans[id]; if (!a || a.ok === null || a.ok === undefined) s.o++; else if (a.ok) s.c++; else s.w++; });
     T.sum = s; T.status = 'done'; T.t1 = Date.now(); P.act = null; S.ask = null;
-    persist(true); S.view = 'result'; render(); window.scrollTo(0, 0);
+    persist(true); cloudSoon(); S.view = 'result'; render(); window.scrollTo(0, 0);
     say('Block finished. ' + s.c + ' of ' + s.n + ' correct.');
   }
-  function suspend() { commitQ(); stopClock(); T.status = 'susp'; P.act = null; S.ask = null; persist(true); S.view = 'tab'; S.tab = 'home'; render(); window.scrollTo(0, 0); }
+  function suspend() { commitQ(); stopClock(); T.status = 'susp'; P.act = null; S.ask = null; persist(true); cloudSoon(); S.view = 'tab'; S.tab = 'home'; render(); window.scrollTo(0, 0); }
   function resumeBlock(id) {
     var b = P.blocks.filter(function (x) { return x.id === id; })[0]; if (!b || !b.perm) return;
     b.status = 'active'; P.act = b.id; begin(b);
@@ -624,7 +654,7 @@ textarea.mono { font: 0.78em/1.3 ui-monospace, monospace; background: var(--surf
     var t = srsDay(), tm = 0, left = 0;
     Object.keys(SRS.cards).forEach(function (k) { var d = SRS.cards[k].d; if (d <= t) left++; else if (d === t + 1) tm++; });
     b.srs = { rev: TS.stat.rev, newc: TS.stat.newc, left: left, tomorrow: tm, quit: !!quit };
-    T = b; persist(true); S.view = 'result'; render(); window.scrollTo(0, 0);
+    T = b; persist(true); cloudSoon(); S.view = 'result'; render(); window.scrollTo(0, 0);
     say('Review finished. ' + c + ' of ' + ids.length + ' right the first time.');
   }
 
@@ -643,7 +673,7 @@ textarea.mono { font: 0.78em/1.3 ui-monospace, monospace; background: var(--surf
     return '<nav class="tabs" aria-label="Sections">' + list.map(function (t) { return '<button class="tab" data-act="tab" data-t="' + t[0] + '"' + (S.tab === t[0] ? ' aria-current="page"' : '') + '>' + t[1] + (t[0] === 'daily' && due ? '<span class="badge">' + due + '</span>' : '') + '</button>'; }).join('') + '</nav>';
   }
   function shell(inner) {
-    return '<div class="brand"><b>Year 2 QBank</b><span>' + BANK.length.toLocaleString() + ' questions · ' + LECKEYS.length + ' lectures</span></div>' + tabs() + (canSave ? '' : '<div class="card" style="margin-top:12px;border-color:var(--bad)"><b>Progress is not being saved.</b><p class="sub">This browser blocks storage. Use Settings, then Back up, to keep your progress.</p></div>') + '<main class="page">' + inner + '</main>';
+    return '<div class="brand"><b>Year 2 QBank</b><span class="bmeta">' + BANK.length.toLocaleString() + ' questions · ' + LECKEYS.length + ' lectures</span><span id="brandr">' + pill() + '</span></div>' + tabs() + (canSave ? '' : '<div class="card" style="margin-top:12px;border-color:var(--bad)"><b>Progress is not being saved.</b><p class="sub">This browser blocks storage. Use Settings, then Back up, to keep your progress.</p></div>') + '<main class="page">' + inner + '</main>';
   }
 
   /* ---------- Home ---------- */
@@ -833,7 +863,7 @@ textarea.mono { font: 0.78em/1.3 ui-monospace, monospace; background: var(--surf
   /* ---------- Settings ---------- */
   function renderSet() {
     var nq = Object.keys(P.q).length;
-    return '<section class="card"><h2>Preferences</h2><div class="lbl">Text size</div>' + seg('fs', P.set.fs, [[0.9, 'Small'], [1, 'Normal'], [1.15, 'Large'], [1.3, 'Extra large']]) +
+    return renderAccount() + '<section class="card"><h2>Preferences</h2><div class="lbl">Text size</div>' + seg('fs', P.set.fs, [[0.9, 'Small'], [1, 'Normal'], [1.15, 'Large'], [1.3, 'Extra large']]) +
       (STANDALONE ? '<div class="lbl" style="margin-top:12px">Theme</div>' + seg('theme', P.set.theme, [['auto', 'Match device'], ['light', 'Light'], ['dark', 'Dark']]) : '') +
       '<div class="lbl" style="margin-top:12px">Wrong answers</div>' + seg('autosrs', P.set.autoSrs ? 1 : 0, [[1, 'Add to Daily review'], [0, 'Do not add']]) +
       '<p class="hint">Applies to questions you get wrong in tests. Daily review itself always updates its own schedule.</p></section>' +
@@ -842,7 +872,7 @@ textarea.mono { font: 0.78em/1.3 ui-monospace, monospace; background: var(--surf
       '<textarea class="mono" id="bk" aria-label="Progress backup text" placeholder="Your progress text appears here" style="margin-top:8px">' + h(S.bk) + '</textarea><p class="msg" id="bkmsg"></p><p class="hint">' + nq + ' questions answered or omitted so far, ' + P.blocks.length + ' blocks saved.</p></section>' +
       '<section class="card"><h2>Bring over progress from a single-bank trainer</h2><p class="sub">If you used one of the older trainers, copy its progress text (Daily review, Review settings and backup) and paste it in the box above, pick the bank and press Import. Answers, missed questions and the review schedule come across.</p>' +
       '<div class="row" style="margin-top:10px"><select id="oldbank" aria-label="Which bank">' + BANKS.map(function (b) { return '<option value="' + b.idx + '">' + h(b.name) + '</option>'; }).join('') + '</select><button class="btn" data-act="oldimport">Import</button></div></section>' +
-      '<section class="card"><h2>Start over</h2>' + (S.ask && S.ask.t === 'reset' ? '<p class="sub">This erases every answer, note, flag, block and review schedule on this device.</p><div class="row" style="margin-top:8px"><button class="btn bad" data-act="resetyes">Yes, erase everything</button><button class="btn ghost" data-act="delno">Cancel</button></div>' : '<button class="btn ghost" data-act="resetask">Erase all progress</button>') + '</section>';
+      '<section class="card"><h2>Start over</h2>' + (S.ask && S.ask.t === 'reset' ? '<p class="sub">This erases every answer, note, flag, block and review schedule on this device' + (SY.user ? ', in your cloud copy, and on your other signed-in devices when they next sync' : '') + '.</p><div class="row" style="margin-top:8px"><button class="btn bad" data-act="resetyes">Yes, erase everything</button><button class="btn ghost" data-act="delno">Cancel</button></div>' : '<button class="btn ghost" data-act="resetask">Erase all progress</button>') + '</section>';
   }
 
   /* ---------- question screen (test, review, single) ---------- */
@@ -1004,7 +1034,7 @@ textarea.mono { font: 0.78em/1.3 ui-monospace, monospace; background: var(--surf
     var p = defP(); mergeP(p, o); P = p; SRS = P.srs; CFG = P.cfg = Object.assign({}, CFGDEF, P.cfg); CFG.st = Object.assign({}, CFGDEF.st, CFG.st || {}); CFG.off = CFG.off || {};
     ['q', 'fl', 'nt', 'rp'].forEach(function (m) { Object.keys(P[m]).forEach(function (id) { if (!BYID[id]) delete P[m][id]; }); });
     Object.keys(SRS.cards).forEach(function (id) { if (!BYID[id]) delete SRS.cards[id]; });
-    P.blocks.forEach(function (b) { if (b.status === 'active') b.status = 'susp'; }); P.act = null; applyLook(); persist(true);
+    P.blocks.forEach(function (b) { if (b.status === 'active') b.status = 'susp'; }); P.act = null; applyLook(); SH = snap(P); persist(true);
   }
   function importOld(txt, bidx) {
     var o = JSON.parse(txt), n = 0, miss = {}, base = bidx * 10000;
@@ -1067,7 +1097,7 @@ textarea.mono { font: 0.78em/1.3 ui-monospace, monospace; background: var(--surf
       case 'bkload': try { importProgress($('bk').value); S.bk = ''; render(); $('bkmsg').textContent = 'Progress loaded: ' + Object.keys(P.q).length + ' questions and ' + P.blocks.length + ' blocks.'; $('bkmsg').className = 'msg good'; } catch (err) { $('bkmsg').textContent = 'That text is not a progress backup. Paste the whole text you copied.'; $('bkmsg').className = 'msg bad'; } return;
       case 'oldimport': try { var r = importOld($('bk').value, +$('oldbank').value); $('bkmsg').textContent = 'Imported ' + r.n + ' answered questions and ' + r.cn + ' review cards.'; $('bkmsg').className = 'msg good'; } catch (err2) { $('bkmsg').textContent = 'That text is not a trainer progress backup.'; $('bkmsg').className = 'msg bad'; } return;
       case 'resetask': S.ask = { t: 'reset' }; break;
-      case 'resetyes': P = defP(); SRS = P.srs; P.cfg = CFG = Object.assign({}, CFGDEF, { st: Object.assign({}, CFGDEF.st), off: {} }); S.ask = null; applyLook(); persist(true); break;
+      case 'resetyes': var rs0 = P.rs; P = defP(); P.rs = SY.user ? Date.now() : rs0; SRS = P.srs; SH = snap(P); P.cfg = CFG = Object.assign({}, CFGDEF, { st: Object.assign({}, CFGDEF.st), off: {} }); S.ask = null; applyLook(); persist(true); break;
       /* test */
       case 'pick': pick(+d.k); return;
       case 'strike': strike(+d.k); return;
@@ -1102,6 +1132,12 @@ textarea.mono { font: 0.78em/1.3 ui-monospace, monospace; background: var(--surf
       case 'backres': S.view = 'result'; render(); window.scrollTo(0, 0); return;
       case 'redowrong': startBlock(shuffle(T.ids.filter(function (id) { return T.ans[id] && T.ans[id].ok === false; })), 'tutor', 'Redo: ' + T.title); return;
       case 'retry': boot(); return;
+      case 'aclink': sendLink(); return;
+      case 'accode': verifyCode(); return;
+      case 'acgoogle': acMsg('Opening Google…'); SY.sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: redirectUrl() } }).then(function (r) { if (r.error) acMsg('Google sign-in is not available: ' + r.error.message, 'bad'); }); return;
+      case 'acsync': if (SM.uid) SM.dirty = true; cloudSync('manual'); return;
+      case 'acout': signOut(); return;
+      case 'acretry': sbLoad(); render(); return;
       default: return;
     }
     persist(); render();
@@ -1112,6 +1148,7 @@ textarea.mono { font: 0.78em/1.3 ui-monospace, monospace; background: var(--surf
     if (t.id === 'qn') { var v = Math.max(1, Math.floor(+t.value || 1)); CFG.n = v; var av = +$('availn').textContent; $('startn').textContent = Math.max(1, Math.min(v, av)); persist(); }
     else if (t.id === 'notetx') { var id = +t.dataset.id; if (t.value.trim()) P.nt[id] = t.value; else delete P.nt[id]; persist(); }
     else if (t.id === 'reptx') { var id2 = +t.dataset.id; if (t.value.trim()) P.rp[id2] = t.value; else P.rp[id2] = 1; persist(); }
+    else if (t.id === 'acemail') SY.email = t.value;
     else if (t.id === 'fq') { S.fq = t.value; $('fres').innerHTML = findHtml(S.fq); }
   });
   app.addEventListener('change', function (e) { var t = e.target; if (t.id === 'examDate') { SRS.o.exam = t.value || ''; persist(); render(); } });
@@ -1126,6 +1163,7 @@ textarea.mono { font: 0.78em/1.3 ui-monospace, monospace; background: var(--surf
   }
   app.addEventListener('keydown', function (e) {
     var t = e.target;
+    if (e.key === 'Enter' && (t.id === 'acemail' || t.id === 'accode')) { e.preventDefault(); if (t.id === 'acemail') sendLink(); else verifyCode(); return; }
     if ((e.key === 'Enter' || e.key === ' ') && t.getAttribute && t.getAttribute('role') === 'radio' && t.getAttribute('data-act') === 'pick') { e.preventDefault(); pick(+t.dataset.k); }
   });
   document.addEventListener('keydown', function (e) {
@@ -1157,8 +1195,280 @@ textarea.mono { font: 0.78em/1.3 ui-monospace, monospace; background: var(--surf
     if (T && TS && S.view === 'test' && T.status === 'active' && T.kind !== 'srs') { var keep = T.acc; T.acc = elapsed(); persist(true); T.acc = keep; }
     else persist(true);
   }
-  window.addEventListener('pagehide', flush);
-  document.addEventListener('visibilitychange', function () { if (document.hidden) flush(); });
+  window.addEventListener('pagehide', function () { flush(); cloudSoon(); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { flush(); cloudSoon(); }
+    else if (SY.user && Date.now() - SY.at > 20000) cloudSync('pull');
+    else if (SY.conf && !SY.sb) sbLoad();
+  });
+
+  /* ---------- cloud sync (optional, Supabase) ----------
+     The whole progress object P is stored as one row per user in table qbank_progress (RLS: own row only).
+     Change times: P.mt[kind][key] = ms of the last local change to that item (also kept after a delete, so
+     deletes travel too). kinds: fl nt rp stu (maps in P), c (P.srs.cards), b (blocks, keyed by start time),
+     x (whole set / cfg / srs.o). P.q entries carry their own time in r[3]. P.rs = time of "Erase all" while
+     signed in: anything older than that on another device is dropped when the two meet. */
+  var MK = ['fl', 'nt', 'rp', 'stu'], SH = null, TOMB = 180 * 864e5;
+  function jm(o) { var r = {}; Object.keys(o || {}).forEach(function (k) { r[k] = JSON.stringify(o[k]); }); return r; }
+  function bkey(b) { return b.t0 ? 't' + b.t0 : 'i' + b.id; }
+  function bmap(arr) { var r = {}; (arr || []).forEach(function (b) { r[bkey(b)] = b; }); return r; }
+  function xmap(p) { return { set: p.set, cfg: p.cfg, so: p.srs.o }; }
+  function snap(p) { var s = { c: jm(p.srs.cards), b: jm(bmap(p.blocks)), x: jm(xmap(p)) }; MK.forEach(function (k) { s[k] = jm(p[k]); }); return s; }
+  // compare with the last snapshot and record the time of every item that changed
+  function stamp() {
+    if (!SH) return;
+    var cur = snap(P), now = Date.now(), mt = P.mt || (P.mt = {});
+    Object.keys(cur).forEach(function (kd) {
+      var a = cur[kd], b = SH[kd] || {}, m = mt[kd] || (mt[kd] = {});
+      Object.keys(a).forEach(function (k) { if (a[k] !== b[k]) m[k] = now; });
+      Object.keys(b).forEach(function (k) { if (!(k in a)) m[k] = now; });
+    });
+    SH = cur;
+  }
+  function num(x) { x = +x; return isFinite(x) ? x : 0; }
+  function own(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
+  function ukeys() { var u = {}; for (var i = 0; i < arguments.length; i++) Object.keys(arguments[i] || {}).forEach(function (k) { u[k] = 1; }); return Object.keys(u); }
+  function normD(x) { var p = defP(); if (x && typeof x === 'object') mergeP(p, x); p.mt = p.mt || {}; return p; }
+  // keep only what changed after time R (the other side erased everything at R)
+  function after(p, R) {
+    var o = defP(), mt = p.mt || {}; o.rs = p.rs; o.bn = p.bn; o.mt = {};
+    Object.keys(p.q).forEach(function (id) { if (num(p.q[id][3]) > R) o.q[id] = p.q[id]; });
+    function keep(kd, src, dst) { var m = mt[kd] || {}, om = o.mt[kd] = {}; Object.keys(m).forEach(function (k) { if (num(m[k]) > R) { om[k] = m[k]; if (own(src, k)) dst[k] = src[k]; } }); }
+    MK.forEach(function (kd) { keep(kd, p[kd], o[kd]); });
+    keep('c', p.srs.cards, o.srs.cards);
+    var bo = {}; keep('b', bmap(p.blocks), bo); o.blocks = Object.keys(bo).map(function (k) { return bo[k]; });
+    var xo = {}; keep('x', xmap(p), xo); if (xo.set) o.set = xo.set; if (xo.cfg) o.cfg = xo.cfg; if (xo.so) o.srs.o = xo.so;
+    return o;
+  }
+  // merge two progress objects. A = this device, B = cloud. Never drops an item unless a newer delete exists.
+  // Returns { p: merged, fromA: true when the cloud copy is missing something this device has }.
+  function mergeData(A0, B0) {
+    var a = normD(A0), b = normD(B0), o = defP(), fromA = false, now = Date.now();
+    var ra = num(a.rs), rb = num(b.rs);
+    if (ra > rb) { b = after(b, ra); fromA = true; } else if (rb > ra) a = after(a, rb);
+    o.rs = Math.max(ra, rb); o.mt = {};
+    // question stats: newer last-answer time wins, then more attempts
+    ukeys(a.q, b.q).forEach(function (id) {
+      var x = a.q[id], y = b.q[id], useA = x && (!y || num(x[3]) > num(y[3]) || (num(x[3]) === num(y[3]) && num(x[0]) >= num(y[0])));
+      o.q[id] = useA ? x : y;
+      if (useA && (!y || x.join() !== y.join())) fromA = true;
+    });
+    function mm(kd, A, B, preferB) {
+      var ma = (a.mt[kd]) || {}, mb = (b.mt[kd]) || {}, out = {}, om = o.mt[kd] = {};
+      ukeys(A, B, ma, mb).forEach(function (k) {
+        var ta = num(ma[k]), tb = num(mb[k]), ia = own(A, k), ib = own(B, k), useB;
+        if (tb !== ta) useB = tb > ta; else if (ia !== ib) useB = ib; else useB = !!preferB;
+        var src = useB ? B : A, t = Math.max(ta, tb);
+        if (own(src, k)) out[k] = src[k];
+        if (t && (own(src, k) || now - t < TOMB)) om[k] = t;
+        if (!useB && (ta > tb || ia !== ib || (ia && JSON.stringify(A[k]) !== JSON.stringify(B[k])))) fromA = true;
+      });
+      return out;
+    }
+    MK.forEach(function (kd) { o[kd] = mm(kd, a[kd], b[kd]); });
+    o.srs.cards = mm('c', a.srs.cards, b.srs.cards);
+    var x = mm('x', xmap(a), xmap(b), true);
+    o.set = Object.assign(defP().set, x.set || {}); o.cfg = x.cfg || {}; o.srs.o = Object.assign(newSrs().o, x.so || {});
+    // blocks: by start time; two different blocks with the same number get renumbered (same result on every device)
+    var bm = mm('b', bmap(a.blocks), bmap(b.blocks)), arr = Object.keys(bm).map(function (k) { return bm[k]; });
+    arr.sort(function (p, q) { return num(p.t0) - num(q.t0) || num(p.id) - num(q.id); });
+    var used = {}, mx = Math.max(num(a.bn), num(b.bn)); arr.forEach(function (bl) { mx = Math.max(mx, num(bl.id)); });
+    arr.forEach(function (bl) { if (!bl.id || used[bl.id]) { bl.id = ++mx; fromA = true; } used[bl.id] = 1; });
+    o.blocks = arr; o.bn = mx;
+    // daily counts and counters only grow: keep the larger of each number
+    ukeys(a.days, b.days).forEach(function (d) { var p = a.days[d] || [0, 0], q = b.days[d] || [0, 0]; o.days[d] = [Math.max(num(p[0]), num(q[0])), Math.max(num(p[1]), num(q[1]))]; if (num(p[0]) > num(q[0]) || num(p[1]) > num(q[1])) fromA = true; });
+    ['cc', 'ci', 'ic', 'ii'].forEach(function (k) { o.cnt[k] = Math.max(num(a.cnt[k]), num(b.cnt[k])); if (num(a.cnt[k]) > num(b.cnt[k])) fromA = true; });
+    ukeys(a.srs.log, b.srs.log).forEach(function (d) { var p = a.srs.log[d] || {}, q = b.srs.log[d] || {}; o.srs.log[d] = { n: Math.max(num(p.n), num(q.n)), r: Math.max(num(p.r), num(q.r)) }; if (num(p.n) > num(q.n) || num(p.r) > num(q.r)) fromA = true; });
+    var sa = a.srs, sb = b.srs, src = num(sa.day) >= num(sb.day) ? sa : sb;
+    o.srs.day = num(src.day);
+    ['newDone', 'revDone', 'extra'].forEach(function (k) { o.srs[k] = num(sa.day) === num(sb.day) ? Math.max(num(sa[k]), num(sb[k])) : num(src[k]); });
+    if (num(sa.day) > num(sb.day)) fromA = true;
+    o.act = a.act;
+    return { p: o, fromA: fromA };
+  }
+  // put a merged object into the live state without breaking references held by an open block
+  function applyMerged(m) {
+    ['q', 'fl', 'nt', 'rp', 'stu', 'days', 'cnt', 'bn', 'mt', 'rs', 'set', 'cfg'].forEach(function (k) { P[k] = m[k]; });
+    Object.keys(m.srs).forEach(function (k) { P.srs[k] = m.srs[k]; });
+    SRS = P.srs;
+    var open = S.view === 'test' && T && T.status === 'active' && T.kind !== 'srs' ? T : null;
+    P.blocks = m.blocks;
+    P.blocks.forEach(function (b, i) { if (open && b !== open && bkey(b) === bkey(open)) P.blocks[i] = open; else if (b.status === 'active' && b !== open) b.status = 'susp'; });
+    if (open && P.blocks.indexOf(open) < 0) P.blocks.push(open);
+    P.act = open ? open.id : null;
+    fixSrs(P); cleanP(); trimBlocks(); applyLook();
+    SH = snap(P);
+  }
+
+  var CONF = window.QBANK_SUPABASE || {}, SKEY = 'yr2-qbank-sync', AKEY = 'yr2-qbank-auth', TABLE = 'qbank_progress';
+  var SB_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js', SB_SRI = 'sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV';
+  var SY = { conf: !OFFLINE && /^https:\/\/\S+$/.test(CONF.url || '') && !!CONF.anonKey, sb: null, loading: false, user: null, st: 'off', p: null, again: false, t: null, retry: 0, at: 0, msg: '', mcls: '', sent: '', email: '', err: '', quiet: false };
+  var SM = (function () { try { return JSON.parse(localStorage.getItem(SKEY)) || {}; } catch (e) { return {}; } })(); // { uid, rev, dirty, at }
+  function saveSM() { try { localStorage.setItem(SKEY, JSON.stringify(SM)); } catch (e) { } }
+  function hadLogin() { try { return !!localStorage.getItem(AKEY); } catch (e) { return false; } }
+  (function () { // error coming back from a sign-in link (expired, already used...)
+    var m = /error_description=([^&]+)/.exec(location.hash || '') || /error_description=([^&]+)/.exec(location.search || '');
+    if (m) { SY.msg = 'Sign-in failed: ' + decodeURIComponent(m[1].replace(/\+/g, ' ')) + '. Ask for a new link.'; SY.mcls = 'bad'; }
+  })();
+  var STL = { syncing: 'Syncing…', pending: 'Syncing…', synced: 'Synced', offline: 'Offline', error: 'Sync error', connecting: 'Connecting…' };
+  function stText() {
+    var s = SY.st;
+    if (s === 'synced') return 'Synced' + (SY.at ? ' at ' + new Date(SY.at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '') + '.';
+    if (s === 'offline') return 'Offline. ' + (SM.dirty ? 'Your changes are saved on this device and will upload when you are back online.' : 'Nothing waiting to upload.');
+    if (s === 'error') return 'Could not sync: ' + SY.err + ' It will try again.';
+    if (s === 'connecting') return 'Connecting…';
+    return 'Syncing…';
+  }
+  function pill() {
+    if (!SY.conf || !(SY.user || (!SY.sb && hadLogin())) || SY.st === 'off') return '';
+    return '<button class="sync s-' + SY.st + '" id="syncst" data-act="tab" data-t="set" title="' + h(stText()) + '"><i aria-hidden="true"></i>' + STL[SY.st] + '</button>';
+  }
+  function setSt(st) {
+    SY.st = st;
+    var el = $('syncst'); if (el) { el.outerHTML = pill(); } else if (S.view === 'tab' && $('brandr')) $('brandr').innerHTML = pill();
+    var a = $('acst'); if (a) { a.textContent = stText(); a.className = 'sub ' + (st === 'error' ? 'bad' : ''); }
+  }
+  function acRender() { if (S.view === 'tab' && S.tab === 'set') { var ae = document.activeElement, id = ae && ae.id; render(); if (id && $(id)) $(id).focus(); } else if (S.view === 'tab' && $('brandr')) $('brandr').innerHTML = pill(); }
+  function sbLoad() {
+    if (!SY.conf || SY.sb || SY.loading) return;
+    if (navigator.onLine === false) { if (hadLogin()) setSt('offline'); return; }
+    SY.loading = true; if (hadLogin()) setSt('connecting');
+    var sc = document.createElement('script');
+    sc.src = SB_JS; sc.integrity = SB_SRI; sc.crossOrigin = 'anonymous';
+    sc.onload = function () {
+      SY.loading = false;
+      try {
+        SY.sb = window.supabase.createClient(CONF.url, CONF.anonKey, { auth: { storageKey: AKEY, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' } });
+      } catch (e) { SY.err = 'bad settings in supabase-config.js.'; setSt('error'); return; }
+      SY.sb.auth.onAuthStateChange(function (ev, session) { setTimeout(function () { onAuth(session); }, 0); });
+      SY.sb.auth.getSession().then(function (r) { onAuth(r && r.data && r.data.session); });
+    };
+    sc.onerror = function () { sc.remove(); SY.loading = false; setSt(hadLogin() ? 'offline' : 'off'); acRender(); };
+    document.head.appendChild(sc);
+  }
+  function onAuth(session) {
+    var u = session && session.user, prev = SY.user;
+    SY.user = u ? { id: u.id, email: u.email || '' } : null;
+    if (u && (!prev || prev.id !== u.id)) {
+      if (SM.uid !== u.id) { SM = { uid: u.id, rev: null, dirty: true }; saveSM(); }
+      SY.sent = ''; SY.msg = ''; if (location.hash && /access_token|error/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+      acRender(); cloudSync('signin');
+    } else if (!u) { setSt('off'); if (prev) acRender(); else acRender(); }
+  }
+  function cloudDirty() {
+    if (!SY.conf) return;
+    if (!SM.dirty) { SM.dirty = true; saveSM(); }
+    if (!SY.user) return;
+    if (navigator.onLine === false) { setSt('offline'); return; }
+    if (SY.st !== 'syncing') setSt('pending');
+    cloudLater(4000);
+  }
+  function cloudLater(ms) { clearTimeout(SY.t); SY.t = setTimeout(function () { cloudSync('auto'); }, ms); }
+  function cloudSoon() { if (SY.user && SM.dirty) cloudSync('now'); }
+  function netErr(e) { return navigator.onLine === false || /fetch|network|load failed|timeout/i.test(String((e && (e.message || e.details)) || e)); }
+  function errText(e) {
+    var c = e && e.code, m = String((e && e.message) || e || 'unknown error');
+    if (c === '42P01' || c === 'PGRST205' || /does not exist|could not find the table/i.test(m)) return 'the qbank_progress table is missing. Run the SQL from SUPABASE_SETUP.md.';
+    if (c === '42501' || /row-level security|permission denied/i.test(m)) return 'the database refused access. Check the row-level security SQL in SUPABASE_SETUP.md.';
+    return m.slice(0, 160) + (/[.!?]$/.test(m) ? '' : '.');
+  }
+  function cloudSync(why) {
+    clearTimeout(SY.t); SY.t = null;
+    if (!SY.user || !SY.sb) return Promise.resolve();
+    if (SY.p) { SY.again = true; return SY.p; }
+    if (navigator.onLine === false) { setSt('offline'); return Promise.resolve(); }
+    setSt('syncing');
+    SY.p = runSync(SY.user.id, 0, why).then(function () {
+      SY.retry = 0; SY.err = ''; SY.at = Date.now(); SM.at = SY.at; saveSM();
+      setSt(SM.dirty ? 'pending' : 'synced');
+    }, function (e) {
+      SY.err = errText(e); setSt(netErr(e) ? 'offline' : 'error');
+      SY.retry = Math.min(6, SY.retry + 1); cloudLater(Math.min(300000, 4000 * Math.pow(2, SY.retry)));
+    }).then(function () {
+      SY.p = null;
+      if (SY.again) { SY.again = false; if (SM.dirty) cloudLater(1500); }
+      var ac = $('acct'); if (ac && ac.getAttribute('data-u') !== (SY.user ? SY.user.id : '')) acRender();
+    });
+    return SY.p;
+  }
+  function qr(pr) { return pr.then(function (r) { if (r.error) throw r.error; return r.data; }); }
+  function runSync(uid, n, why) {
+    if (n > 4) return Promise.reject(new Error('the cloud copy kept changing while syncing.'));
+    if (!SY.user || SY.user.id !== uid) return Promise.resolve();
+    persist(true);
+    var tb = SY.sb.from(TABLE);
+    // quick path (page hidden, block finished): we know the cloud version, so only upload
+    if (SM.dirty && SM.rev != null && why !== 'signin' && n === 0)
+      return push(uid, SM.rev).then(function (ok) { return ok ? null : runSync(uid, n + 1, why); });
+    return qr(tb.select('rev').eq('user_id', uid).maybeSingle()).then(function (row) {
+      if (!row) return push(uid, null).then(function (ok) { return ok ? null : runSync(uid, n + 1, why); });
+      if (row.rev === SM.rev) {
+        if (!SM.dirty) return null;
+        return push(uid, row.rev).then(function (ok) { return ok ? null : runSync(uid, n + 1, why); });
+      }
+      return qr(SY.sb.from(TABLE).select('data,rev').eq('user_id', uid).maybeSingle()).then(function (full) {
+        if (!full) return runSync(uid, n + 1, why);
+        persist(true);
+        var m = mergeData(P, full.data || {});
+        SY.quiet = true; applyMerged(m.p); persist(true); SY.quiet = false;
+        SM.rev = full.rev; saveSM();
+        if (S.view === 'tab' && !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) render();
+        if (!m.fromA && !SM.dirty) return null;
+        return push(uid, full.rev).then(function (ok) { return ok ? null : runSync(uid, n + 1, why); });
+      });
+    });
+  }
+  // conditional write: only succeeds if nobody else wrote since version `rev`
+  function push(uid, rev) {
+    persist(true);
+    var g = GEN, data = JSON.parse(lastJson), now = new Date().toISOString(), tb = SY.sb.from(TABLE);
+    var pr = rev == null ? tb.insert({ user_id: uid, data: data, rev: 1, updated_at: now }).select('rev')
+      : tb.update({ data: data, rev: rev + 1, updated_at: now }).eq('user_id', uid).eq('rev', rev).select('rev');
+    return pr.then(function (r) {
+      if (r.error) { if (r.error.code === '23505') return false; throw r.error; }
+      if (!r.data || !r.data.length) return false;
+      SM.rev = r.data[0].rev; if (GEN === g) SM.dirty = false; saveSM();
+      return true;
+    });
+  }
+  function redirectUrl() { return location.origin + location.pathname; }
+  function acMsg(t, cls) { SY.msg = t; SY.mcls = cls || ''; var m = $('acmsg'); if (m) { m.textContent = t; m.className = 'msg ' + SY.mcls; } }
+  function sendLink() {
+    var em = (($('acemail') || {}).value || SY.email || '').trim(); SY.email = em;
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { acMsg('Type your email address first.', 'bad'); return; }
+    acMsg('Sending…');
+    SY.sb.auth.signInWithOtp({ email: em, options: { emailRedirectTo: redirectUrl(), shouldCreateUser: true } }).then(function (r) {
+      if (r.error) { acMsg(/rate limit/i.test(r.error.message) ? 'Too many emails for now (the free email service allows only a few per hour). Try again later.' : 'Could not send: ' + r.error.message, 'bad'); return; }
+      SY.sent = em; SY.msg = ''; acRender();
+    }, function () { acMsg('Could not reach the server. Check your connection.', 'bad'); });
+  }
+  function verifyCode() {
+    var c = (($('accode') || {}).value || '').replace(/\D/g, '');
+    if (c.length < 6) { acMsg('Type the code from the email.', 'bad'); return; }
+    acMsg('Checking…');
+    SY.sb.auth.verifyOtp({ email: SY.sent, token: c, type: 'email' }).then(function (r) { if (r.error) acMsg('That code did not work: ' + r.error.message, 'bad'); }, function () { acMsg('Could not reach the server.', 'bad'); });
+  }
+  function signOut() {
+    acMsg('Signing out…');
+    var pre = SM.dirty ? cloudSync('signout').catch(function () { }) : Promise.resolve();
+    pre.then(function () { return SY.sb.auth.signOut({ scope: 'local' }); }).then(function () {
+      SY.user = null; SM = {}; saveSM(); SY.msg = 'Signed out. Your progress is still on this device.'; SY.mcls = 'good'; setSt('off'); acRender();
+    });
+  }
+  function renderAccount() {
+    var head = '<section class="card" id="acct" data-u="' + (SY.user ? SY.user.id : '') + '"><h2>Account</h2>', msg = '<p class="msg ' + SY.mcls + '" id="acmsg" aria-live="polite">' + h(SY.msg) + '</p>';
+    if (!SY.conf) return head + '<p class="sub">' + (OFFLINE ? 'Sign-in and cloud sync work on the online page, not in this offline file.' : 'Cloud sync is not set up yet. Put your Supabase project URL and anon key in <code>supabase-config.js</code> (see SUPABASE_SETUP.md). Everything works without an account. Your progress stays on this device.') + '</p></section>';
+    if (!SY.sb) return head + '<p class="sub">' + (SY.loading ? 'Connecting…' : 'Cannot reach the sign-in service right now. Your progress is saved on this device.') + '</p>' + (SY.loading ? '' : '<div class="row" style="margin-top:8px"><button class="btn" data-act="acretry">Try again</button></div>') + msg + '</section>';
+    if (SY.user) return head + '<p>Signed in as <b>' + h(SY.user.email) + '</b></p><p class="sub ' + (SY.st === 'error' ? 'bad' : '') + '" id="acst">' + h(stText()) + '</p>' +
+      '<div class="row" style="margin-top:10px"><button class="btn" data-act="acsync">Sync now</button><button class="btn ghost" data-act="acout">Sign out</button></div>' + msg +
+      '<p class="hint">Your progress saves to your account a few seconds after each change, when a block ends and when you leave the page. Every device you sign in on is merged: for each question, flag, note, review card and block, the newest change wins. Signing out keeps your progress on this device.</p></section>';
+    return head + '<p class="sub">Optional. Sign in to back up your progress and use it on your phone and computer. Without an account everything still works on this device.</p>' +
+      '<label class="lbl" for="acemail" style="display:block;margin-top:12px">Email</label><div class="row" style="margin-top:4px"><input type="email" id="acemail" autocomplete="email" inputmode="email" placeholder="you@example.com" value="' + h(SY.email) + '" style="flex:1;min-width:200px"><button class="btn pri" data-act="aclink">Email me a sign-in link</button></div>' +
+      (SY.sent ? '<div class="acsent"><p class="good">Link sent to <b>' + h(SY.sent) + '</b>. Open it on this device. If the email has a code, you can type it here instead:</p><div class="row" style="margin-top:6px"><input type="text" id="accode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Code" style="width:140px"><button class="btn" data-act="accode">Sign in with code</button></div></div>' : '') +
+      (CONF.google ? '<div class="acor"><span>or</span></div><button class="btn gbtn" data-act="acgoogle">Continue with Google</button>' : '') + msg + '</section>';
+  }
+  window.addEventListener('online', function () { if (!SY.conf) return; if (!SY.sb) sbLoad(); else cloudSync('online'); });
+  window.addEventListener('offline', function () { if (SY.user) setSt('offline'); });
 
   /* ---------- boot ---------- */
   function boot() {
@@ -1167,7 +1477,7 @@ textarea.mono { font: 0.78em/1.3 ui-monospace, monospace; background: var(--surf
     var el = document.getElementById('bankdata'), p;
     if (el) p = Promise.resolve(JSON.parse(el.textContent));
     else p = fetch('bank.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
-    p.then(function (d) { init(d); S.view = 'tab'; S.tab = 'home'; srsDay(); render(); window.__qbank = { P: function () { return P; }, S: S }; }).catch(function (err) {
+    p.then(function (d) { init(d); S.view = 'tab'; S.tab = 'home'; srsDay(); render(); window.__qbank = { P: function () { return P; }, S: S, SY: SY, SM: function () { return SM; }, merge: mergeData, sync: cloudSync }; sbLoad(); }).catch(function (err) {
       app.innerHTML = '<div class="brand"><b>Year 2 QBank</b></div><div class="card" style="margin-top:16px;border-color:var(--bad)"><b>The questions did not load</b><p class="sub">Check your connection and try again.</p><p style="margin-top:10px"><button class="btn pri" data-act="retry">Try again</button></p></div>';
     });
   }
