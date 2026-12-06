@@ -1,6 +1,6 @@
 # Notes for Claude Code
 
-Single-page vanilla-JS app. Edit `src/app.js` / `src/style.css`, then run `python make.py` to regenerate `index.html` (commit it – the workflow also rebuilds it).
+Single-page vanilla-JS app. Edit `src/app.js` / `src/style.css`, then run `python make.py` to regenerate `index.html` (commit it – GitHub Pages serves the committed file; there is no CI build).
 
 - `render()` rebuilds `#app`; events go through delegation on `[data-act]` plus a global keydown handler.
 - Progress `P` lives in `localStorage` key `yr2-qbank-v1` (don't rename; it would wipe users' progress). Shape: `q[id]=[attempts,correct,last,ts,ms]`, `fl`, `nt`, `rp`, `blocks`, `stu`, `srs`, `days`, `cnt`, `set`, `cfg`.
